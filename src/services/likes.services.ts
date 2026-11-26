@@ -55,11 +55,11 @@ class LikesService {
               user_id: new ObjectId(user_id)
             }
           },
-          {
-            $sort: {
-              created_at: -1
-            }
-          },
+          { $sort: { created_at: -1 } },
+          { $skip: limit * (page - 1) },
+          { $limit: limit },
+
+          // 1. Lấy thông tin Tweet gốc
           {
             $lookup: {
               from: 'tweets',
@@ -68,19 +68,14 @@ class LikesService {
               as: 'tweets'
             }
           },
+          { $unwind: '$tweets' },
           {
-            $unwind: {
-              path: '$tweets'
-            }
-          },
-          {
-            //trường hợp lọc để chông một số tweet để chỉ mình tôi hoặc xóa bài tweet đó
             $match: {
-              'tweets.audience': {
-                $in: [TweetAudience.Everyone, TweetAudience.TwitterCircle]
-              }
+              'tweets.audience': { $in: [TweetAudience.Everyone, TweetAudience.TwitterCircle] } // Lọc bài công khai
             }
           },
+
+          // 2. Lấy thông tin Tác giả (Author)
           {
             $lookup: {
               from: 'users',
@@ -89,22 +84,74 @@ class LikesService {
               as: 'author'
             }
           },
+          { $unwind: '$author' },
+
+          // 3. Lấy số lượt LIKE
           {
-            $unwind: {
-              path: '$author'
+            $lookup: {
+              from: 'likes', // Tên collection lưu likes
+              localField: 'tweets._id',
+              foreignField: 'tweet_id',
+              as: 'tweet_likes'
             }
           },
+
+          // 4. Lấy số lượt BOOKMARK
           {
-            $limit: limit
+            $lookup: {
+              from: 'bookmarks', // Tên collection lưu bookmarks
+              localField: 'tweets._id',
+              foreignField: 'tweet_id',
+              as: 'tweet_bookmarks'
+            }
           },
+
+          // 5. Lấy số lượt COMMENT (nếu cần)
           {
-            $skip: limit * (page - 1)
+            $lookup: {
+              from: 'tweets',
+              localField: 'tweets._id',
+              foreignField: 'parent_id',
+              as: 'tweet_comments'
+            }
           },
+
+          // 6. Format lại dữ liệu trả về (Project)
           {
             $project: {
               _id: 0,
-              bookmarked_at: '$created_at',
-              tweets: 1,
+              liked_at: '$created_at', // Thời gian like/bookmark
+
+              // Thông tin tweet
+              tweets: {
+                _id: '$tweets._id',
+                user_id: '$tweets.user_id',
+                type: '$tweets.type',
+                content: '$tweets.content',
+                medias: '$tweets.medias',
+                audience: '$tweets.audience',
+                hashtags: '$tweets.hashtags',
+                mentions: '$tweets.mentions',
+                created_at: '$tweets.created_at',
+                updated_at: '$tweets.updated_at',
+                user_views: '$tweets.user_views', //
+                guest_views: '$tweets.guest_views',
+
+                // Đếm số lượng bằng $size
+                like_count: { $size: '$tweet_likes' },
+                bookmark_count: { $size: '$tweet_bookmarks' },
+                comment_count: {
+                  $size: {
+                    $filter: {
+                      input: '$tweet_comments',
+                      as: 'comment',
+                      cond: { $eq: ['$$comment.type', 2] } // Giả sử type 2 là comment
+                    }
+                  }
+                }
+              },
+
+              // Thông tin tác giả
               author: {
                 _id: '$author._id',
                 name: '$author.name',

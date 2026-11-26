@@ -43,10 +43,12 @@ export const ListBookMarkTweetsController = async (req: Request, res: Response) 
   const { result, total } = await bookMarksService.ListBookMarkTweets({ user_id, limit, page })
   return res.json({
     message: 'Lấy danh sách tweet đã bookmark thành công',
-    result: result,
-    page: page,
-    limit: limit,
-    total: total,
-    total_page: Math.ceil(total / limit)
+    result: {
+      tweets: result,
+      page,
+      limit,
+      total,
+      total_page: Math.ceil(total / limit)
+    }
   })
 }

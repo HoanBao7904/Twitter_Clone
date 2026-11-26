@@ -13,8 +13,8 @@ import Follower from '~/models/schemas/Follower.schema'
 import axios from 'axios'
 import { sendForgotPasswordEmail, sendRegisterVerifyEmail } from '~/utils/email'
 import { envConfig } from '~/constants/config'
-import { match } from 'assert'
-import { $ } from '@faker-js/faker/dist/core-BMOHu6e5'
+// import { match } from 'assert'
+// import { $ } from '@faker-js/faker/dist/core-BMOHu6e5'
 
 dotenv.config()
 class UsersServices {
@@ -129,7 +129,7 @@ class UsersServices {
     //   this.signRefreshToken(userid)
     // ])
 
-    const [acess_token, refresh_token] = await this.SignAccessAndRefreshToken({
+    const [access_token, refresh_token] = await this.SignAccessAndRefreshToken({
       user_id: user_id.toString(),
       verify: UserVerifyStatus.Unverified
     })
@@ -139,20 +139,20 @@ class UsersServices {
     )
 
     return {
-      acess_token,
+      access_token,
       refresh_token,
       user_id
     }
   }
 
   async loginUser({ user_id, verify }: { user_id: string; verify: UserVerifyStatus }) {
-    const [acess_token, refresh_token] = await this.SignAccessAndRefreshToken({ user_id: user_id, verify: verify })
+    const [access_token, refresh_token] = await this.SignAccessAndRefreshToken({ user_id: user_id, verify: verify })
     const { exp, iat } = await this.decodeRefreshToken(refresh_token)
     await databaseService.refreshtokens.insertOne(
       new RefreshToken({ token: refresh_token, user_id: new ObjectId(user_id), exp, iat })
     )
     return {
-      acess_token,
+      access_token,
       refresh_token
     }
   }
