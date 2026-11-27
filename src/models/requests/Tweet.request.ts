@@ -24,3 +24,9 @@ export interface PaginationQuery extends Query {
   page: string
   limit: string
 }
+
+export interface bodyRetweet {
+  type: TweetType
+  content?: string
+  parent_id: string
+}

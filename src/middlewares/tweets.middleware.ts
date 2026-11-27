@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express'
-import { checkSchema } from 'express-validator'
+import { checkSchema, ParamSchema } from 'express-validator'
 import { isEmpty } from 'lodash'
 import { ObjectId } from 'mongodb'
 import { MediaType, TweetAudience, TweetType, UserVerifyStatus } from '~/constants/enums'
@@ -14,6 +14,71 @@ import { validate } from '~/utils/validation'
 const tweetsType = numberEnumToArray(TweetType)
 const tweetsAudience = numberEnumToArray(TweetAudience)
 const mediasType = numberEnumToArray(MediaType)
+
+// Schema kiểm tra parent_id có tồn tại trong DB không
+const parentIdSchema: ParamSchema = {
+  custom: {
+    options: async (value: string) => {
+      if (!ObjectId.isValid(value)) {
+        throw new ErrorWithStatus({
+          message: 'parent_id không đúng định dạng ObjectId',
+          status: httpStatus.BAD_REQUEST
+        })
+      }
+
+      // Kiểm tra xem bài viết gốc có thực sự tồn tại không
+      const tweet = await databaseService.tweets.findOne({ _id: new ObjectId(value) })
+      if (!tweet) {
+        throw new ErrorWithStatus({
+          message: 'Bài viết gốc không tồn tại',
+          status: httpStatus.NOT_FOUND
+        })
+      }
+      return true
+    }
+  }
+}
+
+export const retweetValidator = validate(
+  checkSchema(
+    {
+      parent_id: {
+        notEmpty: { errorMessage: 'parent_id không được để trống' },
+        ...parentIdSchema
+      },
+      type: {
+        notEmpty: { errorMessage: 'type không được để trống' },
+        toInt: true,
+        isIn: {
+          options: [[TweetType.Retweet, TweetType.QuoteTweet]],
+          errorMessage: 'type phải là Retweet (1) hoặc QuoteTweet (3)'
+        }
+      },
+      content: {
+        optional: true,
+        isString: { errorMessage: 'content phải là chuỗi' },
+        isLength: {
+          options: { max: 280 },
+          errorMessage: 'Nội dung không được vượt quá 280 ký tự'
+        },
+        custom: {
+          options: (value, { req }) => {
+            // Nếu là Retweet (type === 1) thì content phải rỗng
+            if (req.body.type === TweetType.Retweet && value) {
+              throw new Error('Retweet không được có nội dung (content phải để trống)')
+            }
+            // Nếu là QuoteTweet (type === 3) thì phải có nội dung
+            if (req.body.type === TweetType.QuoteTweet && !value) {
+              throw new Error('QuoteTweet phải có nội dung trích dẫn')
+            }
+            return true
+          }
+        }
+      }
+    },
+    ['body']
+  )
+)
 
 export const createtweetValidator = validate(
   checkSchema({
@@ -293,40 +358,6 @@ export const getTweetChildrenValidator = validate(
     ['query']
   )
 )
-
-// export const audienceValidator = async (req: Request, res: Response, next: NextFunction) => {
-//   const tweet = req.tweet as Tweet
-//   if (tweet.audience === TweetAudience.TwitterCircle) {
-//     //kiểm tra người xem tweet này login chưa
-
-//     if (!req.decoded_authorization) {
-//       throw new ErrorWithStatus({
-//         message: 'User not Login',
-//         status: httpStatus.UNAUTHORIZED
-//       })
-//     }
-//     //kiểm tra tài khoản tác giả có bị khóa hay chưa
-//     const athor = await databaseService.users.findOne({ _id: tweet.user_id })
-//     if (!athor || athor.verify === UserVerifyStatus.Banned) {
-//       throw new ErrorWithStatus({
-//         message: 'not found',
-//         status: 404
-//       })
-//     }
-//     //kiểm tra người xem tweet có trong tweet circle của tác giả hay không
-//     const { user_id } = req.decoded_authorization
-//     const isInTweetcircle = (athor.twitter_circle || []).some((user_id_circle) => user_id_circle.equals(user_id))
-//     //nếu bạn không phải là tác giả và không nằm trong danh sách tweet circle thì lỗi
-//     if (!athor._id.equals(user_id) && !isInTweetcircle) {
-//       throw new ErrorWithStatus({
-//         message: 'tweet is not public',
-//         status: 403
-//       })
-//     }
-
-//     next()
-//   }
-// }
 
 export const audienceValidator = wrapRequestHandler(async (req: Request, res: Response, next: NextFunction) => {
   const tweet = req.tweet as Tweet

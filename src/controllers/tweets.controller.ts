@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
 import { ParamsDictionary } from 'express-serve-static-core'
 import { TweetType } from '~/constants/enums'
-import { PaginationQuery, TweetParam, TweetQuery, TweetRequestBody } from '~/models/requests/Tweet.request'
+import { bodyRetweet, PaginationQuery, TweetParam, TweetQuery, TweetRequestBody } from '~/models/requests/Tweet.request'
 import { Tokenpayload } from '~/models/requests/User.request'
 import tweetsServices from '~/services/tweets.services'
 export const createtweetController = async (req: Request<ParamsDictionary, any, TweetRequestBody>, res: Response) => {
@@ -71,5 +71,15 @@ export const getNewsfeedController = async (req: Request<any, any, any, Paginati
       total: result.total,
       total_page: Math.ceil(result.total / limit) // Tính tổng số trang
     }
+  })
+}
+export const reTweetController = async (req: Request<any, any, bodyRetweet, any>, res: Response) => {
+  const { user_id } = req.decoded_authorization as Tokenpayload
+  const { parent_id, type, content } = req.body
+
+  const { message } = await tweetsServices.reTweetService({ parent_id, type, content, user_id })
+
+  return res.json({
+    message
   })
 }

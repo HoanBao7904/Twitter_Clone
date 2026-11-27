@@ -19,7 +19,7 @@ function safeStringify(obj: any) {
 export const defaultErrorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
   try {
     if (err instanceof ErrorWithStatus) {
-      res.status(err.status || httpStatus.INTERNAL_SERVER_EROR).json(omit(err, ['status']))
+      return res.status(err.status || httpStatus.INTERNAL_SERVER_EROR).json(omit(err, ['status']))
     }
 
     const finalError: any = {}

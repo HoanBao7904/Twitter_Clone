@@ -3,19 +3,29 @@ import {
   createtweetController,
   getNewsfeedController,
   getTweetChirldrenController,
-  getTweetController
+  getTweetController,
+  reTweetController
 } from '~/controllers/tweets.controller'
 import {
   audienceValidator,
   createtweetValidator,
   getTweetChildrenValidator,
   panigationValidator,
+  retweetValidator,
   tweetIdvalidator
 } from '~/middlewares/tweets.middleware'
 import { accessTokenValidator, isUserLoggedInValidator, verifyUserValidator } from '~/middlewares/users.middlewares'
 import { wrapRequestHandler } from '~/utils/handlers'
 
 const tweetRoutes = Router()
+
+tweetRoutes.post(
+  '/retweet',
+  accessTokenValidator,
+  verifyUserValidator,
+  retweetValidator,
+  wrapRequestHandler(reTweetController)
+)
 
 /**
  * Description: get new feeds

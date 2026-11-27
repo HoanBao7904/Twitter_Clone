@@ -3,7 +3,9 @@ import databaseService from './database.services'
 import Tweet from '~/models/schemas/Twitter.schema'
 import { Document, ObjectId, WithId } from 'mongodb'
 import HashTag from '~/models/schemas/Hashtag.schema'
-import { TweetAudience, TweetType } from '~/constants/enums'
+import { NotificationType, TweetAudience, TweetType } from '~/constants/enums'
+import { ErrorWithStatus } from '~/models/Errors'
+import Notification from '~/models/schemas/Notification.schema'
 class TweetsService {
   async checkAndCreateHashtag(hashtags: string[]) {
     //tìm hashtag trong db, nếu có thì lấy, không thì tạo mới
@@ -521,6 +523,57 @@ class TweetsService {
       total: totalResult[0]?.total || 0
       //// kết quả trả về [ { total: 3 } ] nên
     }
+  }
+
+  async reTweetService({
+    parent_id,
+    type,
+    content,
+    user_id
+  }: {
+    parent_id: string
+    type: TweetType
+    content?: string
+    user_id: string
+  }) {
+    const objUser_id = new ObjectId(user_id)
+    const objParentId = new ObjectId(parent_id)
+    const parentTweet = await databaseService.tweets.findOne({ _id: objParentId })
+    if (!parentTweet) {
+      throw new ErrorWithStatus({
+        message: 'Bài viết gốc không tồn tại',
+        status: 404
+      })
+    }
+
+    const notiType = TweetType.Retweet ? NotificationType.RETWEET : NotificationType.QUOTE_TWEET
+
+    const result = await databaseService.tweets.insertOne(
+      new Tweet({
+        user_id: objUser_id,
+        type: TweetType.Retweet,
+        audience: parentTweet?.audience,
+        content: content || '',
+        hashtags: [],
+        medias: [],
+        mentions: [],
+        parent_id: parent_id
+      })
+    )
+
+    // Tạo thông báo cho chủ bài viết gốc
+    if (parentTweet.user_id.toString() !== user_id) {
+      //kiểm tra chủ tác giả khác với tác giả retweet lại hay không
+      await databaseService.notification.insertOne(
+        new Notification({
+          sender_id: objUser_id,
+          receiver_id: parentTweet.user_id,
+          type: notiType,
+          tweet_id: objParentId
+        })
+      )
+    }
+    return { message: type === TweetType.Retweet ? 'Đã Retweet' : 'Đã trích dẫn bài viết' }
   }
 }
 
