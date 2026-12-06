@@ -2,7 +2,7 @@ import User from './models/schemas/User.schema'
 import { Tokenpayload } from './models/requests/User.request'
 import Tweet from './models/schemas/Twitter.schema'
 
-declare module 'express' {
+declare module 'express-serve-static-core' {
   interface Request {
     user?: User
     decoded_authorization?: Tokenpayload

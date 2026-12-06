@@ -315,8 +315,9 @@ class TweetsService {
           }
         },
         // 6. Sắp xếp theo Điểm Trending
+        // Sửa lại thành ưu tiên created_at trước
         {
-          $sort: { trending_score: -1, created_at: -1 }
+          $sort: { created_at: -1, trending_score: -1 }
         },
         // 7. Phân trang & Lấy tác giả
         {
@@ -432,6 +433,8 @@ class TweetsService {
           },
           { $unwind: { path: '$user' } },
           audienceStage,
+          { $sort: { created_at: -1 } },
+
           { $skip: limit * (page - 1) },
           { $limit: limit },
           { $lookup: { from: 'hashtags', localField: 'hashtags', foreignField: '_id', as: 'hashtags' } },
@@ -521,7 +524,6 @@ class TweetsService {
     return {
       tweets,
       total: totalResult[0]?.total || 0
-      //// kết quả trả về [ { total: 3 } ] nên
     }
   }
 
@@ -548,7 +550,7 @@ class TweetsService {
 
     const notiType = TweetType.Retweet ? NotificationType.RETWEET : NotificationType.QUOTE_TWEET
 
-    const result = await databaseService.tweets.insertOne(
+    await databaseService.tweets.insertOne(
       new Tweet({
         user_id: objUser_id,
         type: TweetType.Retweet,
