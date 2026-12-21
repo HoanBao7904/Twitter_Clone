@@ -54,7 +54,7 @@ export default class Tweet {
     this.audience = audience
     this.content = content
     this.parent_id = parent_id ? new ObjectId(parent_id) : null
-    this.hashtags = hashtags
+    this.hashtags = hashtags.map((item) => new ObjectId(item))
     this.mentions = mentions.map((item) => new ObjectId(item))
     this.medias = medias
     this.guest_views = guest_views || 0

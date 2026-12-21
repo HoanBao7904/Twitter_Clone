@@ -204,11 +204,24 @@ class SearchService {
               }
             }
           },
+          // {
+          //   $project: {
+          //     tweet_children: 0,
+          //     user: {
+          //       password: 0,
+          //       email_verify_token: 0,
+          //       forgot_password_token: 0,
+          //       date_of_birth: 0,
+          //       twitter_circle: 0
+          //     }
+          //   }
+          // },
           {
             $project: {
               tweet_children: 0,
               user: {
                 password: 0,
+                email: 0,
                 email_verify_token: 0,
                 forgot_password_token: 0,
                 date_of_birth: 0,

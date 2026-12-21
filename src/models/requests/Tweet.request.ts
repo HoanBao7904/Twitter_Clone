@@ -1,6 +1,7 @@
 import { TweetAudience, TweetType } from '~/constants/enums'
 import { Media } from '../Orther'
 import { ParamsDictionary, Query } from 'express-serve-static-core'
+import { ObjectId } from 'mongodb'
 
 export interface TweetRequestBody {
   type: TweetType
@@ -29,4 +30,7 @@ export interface bodyRetweet {
   type: TweetType
   content?: string
   parent_id: string
+  hashtags?: string[]
+  mentions?: string[]
+  medias?: Media[]
 }

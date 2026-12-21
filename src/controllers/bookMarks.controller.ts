@@ -36,10 +36,26 @@ export const unbookMarkTweetByBorkMarkIdController = async (req: Request, res: R
   })
 }
 
+// export const ListBookMarkTweetsController = async (req: Request, res: Response) => {
+//   const { user_id } = req.decoded_authorization as Tokenpayload
+//   const limit = Number(req.query.limit)
+//   const page = Number(req.query.page)
+//   const { result, total } = await bookMarksService.ListBookMarkTweets({ user_id, limit, page })
+//   return res.json({
+//     message: 'Lấy danh sách tweet đã bookmark thành công',
+//     result: {
+//       tweets: result,
+//       page,
+//       limit,
+//       total,
+//       total_page: Math.ceil(total / limit)
+//     }
+//   })
+// }
 export const ListBookMarkTweetsController = async (req: Request, res: Response) => {
   const { user_id } = req.decoded_authorization as Tokenpayload
-  const limit = Number(req.query.limit)
-  const page = Number(req.query.page)
+  const limit = Number(req.query.limit) || 10
+  const page = Number(req.query.page) || 1
   const { result, total } = await bookMarksService.ListBookMarkTweets({ user_id, limit, page })
   return res.json({
     message: 'Lấy danh sách tweet đã bookmark thành công',

@@ -239,7 +239,7 @@ export const randomListsController = async (req: Request, res: Response) => {
 
   return res.json({
     message: 'success',
-    data: randomUsers
+    result: randomUsers
   })
 }
 

@@ -75,11 +75,62 @@ export const getNewsfeedController = async (req: Request<any, any, any, Paginati
 }
 export const reTweetController = async (req: Request<any, any, bodyRetweet, any>, res: Response) => {
   const { user_id } = req.decoded_authorization as Tokenpayload
-  const { parent_id, type, content } = req.body
+  const { parent_id, type, content, hashtags, mentions, medias } = req.body
 
-  const { message } = await tweetsServices.reTweetService({ parent_id, type, content, user_id })
+  const { message } = await tweetsServices.reTweetService({
+    parent_id,
+    type,
+    content,
+    user_id,
+    hashtags,
+    mentions,
+    medias
+  })
 
   return res.json({
     message
+  })
+}
+
+// export const HistoryPostController = (req: Request, res: Response) => {
+//   const { user_id } = req.decoded_authorization as Tokenpayload
+//   const limit = Number(req.query.limit) || 10
+//   const page = Number(req.query.page) || 1
+//   const {} = tweetsServices.getListHistoryPost({user_id,limit,page})
+
+//   return res.json({
+//     message: 'Get new feed SuccessFully',
+//     result: {
+//       tweets: result.,
+//       limit: limit,
+//       page: page,
+//       total: result.total,
+//       total_page: Math.ceil(result.total / limit) // Tính tổng số trang
+//     }
+//   })
+
+// }
+
+export const HistoryPostController = async (req: Request, res: Response) => {
+  const { user_id } = req.decoded_authorization as Tokenpayload
+  const limit = Number(req.query.limit) || 10
+  const page = Number(req.query.page) || 1
+
+  // Truyền đúng dạng object như service yêu cầu
+  const { tweets, total, message } = await tweetsServices.getListHistoryPost({
+    user_id,
+    page,
+    limit
+  })
+
+  return res.json({
+    message,
+    result: {
+      tweets,
+      limit,
+      page,
+      total,
+      total_page: Math.ceil(total / limit)
+    }
   })
 }

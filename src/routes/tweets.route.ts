@@ -4,6 +4,7 @@ import {
   getNewsfeedController,
   getTweetChirldrenController,
   getTweetController,
+  HistoryPostController,
   reTweetController
 } from '~/controllers/tweets.controller'
 import {
@@ -42,6 +43,15 @@ tweetRoutes.get(
   verifyUserValidator,
   wrapRequestHandler(getNewsfeedController)
 )
+
+/**
+ * Description: Lấy lịch sử danh sách bài đăng
+ * path: /historyPost
+ * method: GET
+ */
+
+tweetRoutes.get('/history-post', accessTokenValidator, verifyUserValidator, wrapRequestHandler(HistoryPostController))
+
 /**
  * Description: post Tweet
  * path: /
