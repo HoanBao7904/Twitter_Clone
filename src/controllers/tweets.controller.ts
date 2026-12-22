@@ -55,8 +55,28 @@ export const getTweetChirldrenController = async (req: Request, res: Response) =
   })
 }
 
+// export const getNewsfeedController = async (req: Request<any, any, any, PaginationQuery>, res: Response) => {
+//   const { user_id } = req.decoded_authorization as Tokenpayload
+//   const limit = Number(req.query.limit) || 10
+//   const page = Number(req.query.page) || 1
+
+//   const result = await tweetsServices.getnewFeeds({ user_id, page, limit })
+
+//   return res.json({
+//     message: 'Get new feed SuccessFully',
+//     result: {
+//       tweets: result.tweets,
+//       limit: limit,
+//       page: page,
+//       total: result.total,
+//       total_page: Math.ceil(result.total / limit) // Tính tổng số trang
+//     }
+//   })
+// }
+
 export const getNewsfeedController = async (req: Request<any, any, any, PaginationQuery>, res: Response) => {
-  const { user_id } = req.decoded_authorization as Tokenpayload
+  // ✅ Dùng optional chaining, không destructure trực tiếp
+  const user_id = req.decoded_authorization?.user_id
   const limit = Number(req.query.limit) || 10
   const page = Number(req.query.page) || 1
 
@@ -66,13 +86,14 @@ export const getNewsfeedController = async (req: Request<any, any, any, Paginati
     message: 'Get new feed SuccessFully',
     result: {
       tweets: result.tweets,
-      limit: limit,
-      page: page,
+      limit,
+      page,
       total: result.total,
-      total_page: Math.ceil(result.total / limit) // Tính tổng số trang
+      total_page: Math.ceil(result.total / limit)
     }
   })
 }
+
 export const reTweetController = async (req: Request<any, any, bodyRetweet, any>, res: Response) => {
   const { user_id } = req.decoded_authorization as Tokenpayload
   const { parent_id, type, content, hashtags, mentions, medias } = req.body

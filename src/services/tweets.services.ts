@@ -358,38 +358,127 @@ class TweetsService {
   // async getnewFeeds({ user_id, page, limit }: { user_id: string; page: number; limit: number }) {
   //   const user_id_obj = new ObjectId(user_id)
 
-  //   // 1. Lấy danh sách những người mình đang follow
   //   const followed_users = await databaseService.follower
   //     .find({ user_id: user_id_obj }, { projection: { followed_user_id: 1, _id: 0 } })
   //     .toArray()
 
-  //   // Hàm phụ trợ để tăng view hàng loạt và cập nhật data trả về
   //   const handleTweetsViews = async (tweets: Document[]) => {
   //     if (tweets.length === 0) return
   //     const ids = tweets.map((tweet) => tweet._id as ObjectId)
 
   //     await databaseService.tweets.updateMany(
-  //       //nếu tweets có id nào trong ids thì tăng view và cập nhật updated_at
   //       { _id: { $in: ids } },
   //       { $inc: { user_views: 1 }, $set: { updated_at: new Date() } }
   //     )
 
-  //     // Vì updateMany không trả về data mới, ta phải tự cộng view vào object để trả về Frontend
   //     tweets.forEach((tweet) => {
   //       tweet.user_views += 1
   //       tweet.updated_at = new Date()
   //     })
   //   }
 
+  //   // Các stage populate chung cho cả 2 nhánh (sau khi đã có field `user`)
+  //   const enrichStages: Document[] = [
+  //     { $lookup: { from: 'hashtags', localField: 'hashtags', foreignField: '_id', as: 'hashtags' } },
+  //     { $lookup: { from: 'users', localField: 'mentions', foreignField: '_id', as: 'mentions' } },
+  //     {
+  //       $addFields: {
+  //         mentions: {
+  //           $map: {
+  //             input: '$mentions',
+  //             as: 'mention',
+  //             in: {
+  //               _id: '$$mention._id',
+  //               name: '$$mention.name',
+  //               username: '$$mention.username',
+  //               email: '$$mention.email'
+  //             }
+  //           }
+  //         }
+  //       }
+  //     },
+  //     { $lookup: { from: 'bookmarks', localField: '_id', foreignField: 'tweet_id', as: 'bookmarks' } },
+  //     { $lookup: { from: 'likes', localField: '_id', foreignField: 'tweet_id', as: 'likes' } },
+  //     { $lookup: { from: 'tweets', localField: '_id', foreignField: 'parent_id', as: 'tweet_children' } },
+  //     {
+  //       $addFields: {
+  //         bookmarks: { $size: '$bookmarks' },
+  //         likes: { $size: '$likes' },
+  //         retweetCount: {
+  //           $size: {
+  //             $filter: {
+  //               input: '$tweet_children',
+  //               as: 'children',
+  //               cond: { $eq: ['$$children.type', TweetType.Retweet] }
+  //             }
+  //           }
+  //         },
+  //         CommentCount: {
+  //           $size: {
+  //             $filter: {
+  //               input: '$tweet_children',
+  //               as: 'children',
+  //               cond: { $eq: ['$$children.type', TweetType.Comment] }
+  //             }
+  //           }
+  //         },
+  //         QuoteCount: {
+  //           $size: {
+  //             $filter: {
+  //               input: '$tweet_children',
+  //               as: 'children',
+  //               cond: { $eq: ['$$children.type', TweetType.QuoteTweet] }
+  //             }
+  //           }
+  //         }
+  //       }
+  //     },
+  //     {
+  //       $project: {
+  //         tweet_children: 0,
+  //         author: 0,
+  //         'user.password': 0,
+  //         'user.email': 0,
+  //         'user.email_verify_token': 0,
+  //         'user.forgot_password_token': 0,
+  //         'user.date_of_birth': 0,
+  //         'user.twitter_circle': 0
+  //       }
+  //     }
+  //   ]
+
   //   // ==========================================
   //   // NHÁNH 1: NẾU CHƯA FOLLOW AI (TRENDING)
   //   // ==========================================
   //   if (followed_users.length === 0) {
-  //     // Lấy danh sách trending (hàm này đã có $skip và $limit bên trong)
   //     const trendingTweets = await this.getTrendingRandomTweets(limit, page)
+  //     const tweetIds = trendingTweets.map((t) => t._id as ObjectId)
 
-  //     // Tăng view hàng loạt
-  //     await handleTweetsViews(trendingTweets)
+  //     // Giữ đúng thứ tự trendingTweets sau khi chạy aggregate enrich
+  //     const enrichedTrending =
+  //       tweetIds.length === 0
+  //         ? []
+  //         : await databaseService.tweets
+  //             .aggregate([
+  //               { $match: { _id: { $in: tweetIds } } },
+  //               {
+  //                 $lookup: {
+  //                   from: 'users',
+  //                   localField: 'user_id',
+  //                   foreignField: '_id',
+  //                   as: 'user'
+  //                 }
+  //               },
+  //               { $unwind: { path: '$user' } },
+  //               ...enrichStages
+  //             ])
+  //             .toArray()
+
+  //     // Sắp xếp lại đúng thứ tự của trendingTweets ban đầu
+  //     const orderMap = new Map(tweetIds.map((id, idx) => [id.toString(), idx]))
+  //     enrichedTrending.sort((a, b) => (orderMap.get(a._id.toString()) ?? 0) - (orderMap.get(b._id.toString()) ?? 0))
+
+  //     await handleTweetsViews(enrichedTrending)
 
   //     const thirtyDaysAgo = new Date()
   //     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
@@ -399,14 +488,14 @@ class TweetsService {
   //       created_at: { $gte: thirtyDaysAgo }
   //     })
 
-  //     return { tweets: trendingTweets, total }
+  //     return { tweets: enrichedTrending, total }
   //   }
 
   //   // ==========================================
   //   // NHÁNH 2: NẾU ĐÃ FOLLOW AI (FEED BÌNH THƯỜNG)
   //   // ==========================================
   //   const ids = followed_users.map((item) => item.followed_user_id)
-  //   ids.push(user_id_obj) // Thêm chính mình vào
+  //   ids.push(user_id_obj)
 
   //   const matchStage = { user_id: { $in: ids } }
   //   const audienceStage = {
@@ -435,91 +524,23 @@ class TweetsService {
   //         { $unwind: { path: '$user' } },
   //         audienceStage,
   //         { $sort: { created_at: -1 } },
-
   //         { $skip: limit * (page - 1) },
   //         { $limit: limit },
-  //         { $lookup: { from: 'hashtags', localField: 'hashtags', foreignField: '_id', as: 'hashtags' } },
-  //         { $lookup: { from: 'users', localField: 'mentions', foreignField: '_id', as: 'mentions' } },
-  //         {
-  //           $addFields: {
-  //             mentions: {
-  //               $map: {
-  //                 input: '$mentions',
-  //                 as: 'mention',
-  //                 in: {
-  //                   _id: '$$mention._id',
-  //                   name: '$$mention.name',
-  //                   username: '$$mention.username',
-  //                   email: '$$mention.email'
-  //                 }
-  //               }
-  //             }
-  //           }
-  //         },
-  //         { $lookup: { from: 'bookmarks', localField: '_id', foreignField: 'tweet_id', as: 'bookmarks' } },
-  //         { $lookup: { from: 'likes', localField: '_id', foreignField: 'tweet_id', as: 'likes' } },
-  //         { $lookup: { from: 'tweets', localField: '_id', foreignField: 'parent_id', as: 'tweet_children' } },
-  //         {
-  //           $addFields: {
-  //             bookmarks: { $size: '$bookmarks' },
-  //             likes: { $size: '$likes' },
-  //             retweetCount: {
-  //               $size: {
-  //                 $filter: {
-  //                   input: '$tweet_children',
-  //                   as: 'children',
-  //                   cond: { $eq: ['$$children.type', TweetType.Retweet] }
-  //                 }
-  //               }
-  //             },
-  //             CommentCount: {
-  //               $size: {
-  //                 $filter: {
-  //                   input: '$tweet_children',
-  //                   as: 'children',
-  //                   cond: { $eq: ['$$children.type', TweetType.Comment] }
-  //                 }
-  //               }
-  //             },
-  //             QuoteCount: {
-  //               $size: {
-  //                 $filter: {
-  //                   input: '$tweet_children',
-  //                   as: 'children',
-  //                   cond: { $eq: ['$$children.type', TweetType.QuoteTweet] }
-  //                 }
-  //               }
-  //             }
-  //           }
-  //         },
-  //         {
-  //           $project: {
-  //             tweet_children: 0,
-  //             'user.password': 0,
-  //             'user.email': 0,
-  //             'user.email_verify_token': 0,
-  //             'user.forgot_password_token': 0,
-  //             'user.date_of_birth': 0,
-  //             'user.twitter_circle': 0
-  //           }
-  //         }
+  //         ...enrichStages
   //       ])
   //       .toArray(),
 
-  //     // Đếm tổng số bài
   //     databaseService.tweets
   //       .aggregate([
   //         { $match: matchStage },
   //         { $lookup: { from: 'users', localField: 'user_id', foreignField: '_id', as: 'user' } },
   //         { $unwind: { path: '$user' } },
   //         audienceStage,
-  //         { $count: 'total' } // đếm kết quả trả về và đặt tên trường là total
+  //         { $count: 'total' }
   //       ])
   //       .toArray()
-  //     // kết quả trả về [ { total: 3 } ]
   //   ])
 
-  //   // Tăng view hàng loạt cho nhánh 2
   //   await handleTweetsViews(tweets)
 
   //   return {
@@ -527,29 +548,22 @@ class TweetsService {
   //     total: totalResult[0]?.total || 0
   //   }
   // }
-  async getnewFeeds({ user_id, page, limit }: { user_id: string; page: number; limit: number }) {
-    const user_id_obj = new ObjectId(user_id)
 
-    const followed_users = await databaseService.follower
-      .find({ user_id: user_id_obj }, { projection: { followed_user_id: 1, _id: 0 } })
-      .toArray()
+  async getnewFeeds({ user_id, page, limit }: { user_id?: string; page: number; limit: number }) {
+    const user_id_obj = user_id ? new ObjectId(user_id) : null
 
-    const handleTweetsViews = async (tweets: Document[]) => {
-      if (tweets.length === 0) return
-      const ids = tweets.map((tweet) => tweet._id as ObjectId)
+    // 1. Lấy danh sách follow nếu đã đăng nhập
+    let ids: ObjectId[] = []
+    if (user_id_obj) {
+      const followed_users = await databaseService.follower
+        .find({ user_id: user_id_obj }, { projection: { followed_user_id: 1, _id: 0 } })
+        .toArray()
 
-      await databaseService.tweets.updateMany(
-        { _id: { $in: ids } },
-        { $inc: { user_views: 1 }, $set: { updated_at: new Date() } }
-      )
-
-      tweets.forEach((tweet) => {
-        tweet.user_views += 1
-        tweet.updated_at = new Date()
-      })
+      ids = followed_users.map((item) => item.followed_user_id as ObjectId)
+      ids.push(user_id_obj)
     }
 
-    // Các stage populate chung cho cả 2 nhánh (sau khi đã có field `user`)
+    // 2. enrichStages GIỮ NGUYÊN như code gốc của bạn
     const enrichStages: Document[] = [
       { $lookup: { from: 'hashtags', localField: 'hashtags', foreignField: '_id', as: 'hashtags' } },
       { $lookup: { from: 'users', localField: 'mentions', foreignField: '_id', as: 'mentions' } },
@@ -619,68 +633,25 @@ class TweetsService {
       }
     ]
 
-    // ==========================================
-    // NHÁNH 1: NẾU CHƯA FOLLOW AI (TRENDING)
-    // ==========================================
-    if (followed_users.length === 0) {
-      const trendingTweets = await this.getTrendingRandomTweets(limit, page)
-      const tweetIds = trendingTweets.map((t) => t._id as ObjectId)
+    // 3. Phân nhánh: khách vãng lai hoặc chưa follow ai -> feed công khai (mới nhất)
+    const isPublicFeed = !user_id_obj || ids.length === 1
 
-      // Giữ đúng thứ tự trendingTweets sau khi chạy aggregate enrich
-      const enrichedTrending =
-        tweetIds.length === 0
-          ? []
-          : await databaseService.tweets
-              .aggregate([
-                { $match: { _id: { $in: tweetIds } } },
-                {
-                  $lookup: {
-                    from: 'users',
-                    localField: 'user_id',
-                    foreignField: '_id',
-                    as: 'user'
-                  }
-                },
-                { $unwind: { path: '$user' } },
-                ...enrichStages
-              ])
-              .toArray()
+    const matchStage: Document = isPublicFeed ? { audience: TweetAudience.Everyone } : { user_id: { $in: ids } }
 
-      // Sắp xếp lại đúng thứ tự của trendingTweets ban đầu
-      const orderMap = new Map(tweetIds.map((id, idx) => [id.toString(), idx]))
-      enrichedTrending.sort((a, b) => (orderMap.get(a._id.toString()) ?? 0) - (orderMap.get(b._id.toString()) ?? 0))
-
-      await handleTweetsViews(enrichedTrending)
-
-      const thirtyDaysAgo = new Date()
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-
-      const total = await databaseService.tweets.countDocuments({
-        audience: TweetAudience.Everyone,
-        created_at: { $gte: thirtyDaysAgo }
-      })
-
-      return { tweets: enrichedTrending, total }
-    }
-
-    // ==========================================
-    // NHÁNH 2: NẾU ĐÃ FOLLOW AI (FEED BÌNH THƯỜNG)
-    // ==========================================
-    const ids = followed_users.map((item) => item.followed_user_id)
-    ids.push(user_id_obj)
-
-    const matchStage = { user_id: { $in: ids } }
-    const audienceStage = {
-      $match: {
-        $or: [
-          { audience: TweetAudience.Everyone },
-          {
-            $and: [{ audience: TweetAudience.TwitterCircle }, { 'user.twitter_circle': { $in: [user_id_obj] } }]
+    const audienceStage: Document = isPublicFeed
+      ? { $match: {} }
+      : {
+          $match: {
+            $or: [
+              { audience: TweetAudience.Everyone },
+              {
+                $and: [{ audience: TweetAudience.TwitterCircle }, { 'user.twitter_circle': { $in: [user_id_obj] } }]
+              }
+            ]
           }
-        ]
-      }
-    }
+        }
 
+    // 4. Query song song: lấy tweets + đếm total
     const [tweets, totalResult] = await Promise.all([
       databaseService.tweets
         .aggregate([
@@ -713,72 +684,11 @@ class TweetsService {
         .toArray()
     ])
 
-    await handleTweetsViews(tweets)
-
     return {
       tweets,
       total: totalResult[0]?.total || 0
     }
   }
-
-  // async reTweetService({
-  //   parent_id,
-  //   type,
-  //   content,
-  //   user_id,
-  //   hashtags = [],
-  //   mentions = [],
-  //   medias = []
-  // }: {
-  //   parent_id: string
-  //   type: TweetType
-  //   content?: string
-  //   user_id: string
-  //   hashtags?: string[]
-  //   mentions?: string[]
-  //   medias?: Media[]
-  // }) {
-  //   const objUser_id = new ObjectId(user_id)
-  //   const objParentId = new ObjectId(parent_id)
-  //   const parentTweet = await databaseService.tweets.findOne({ _id: objParentId })
-  //   if (!parentTweet) {
-  //     throw new ErrorWithStatus({
-  //       message: 'Bài viết gốc không tồn tại',
-  //       status: 404
-  //     })
-  //   }
-
-  //   const isQuote = type === TweetType.QuoteTweet
-
-  //   const notiType = isQuote ? NotificationType.QUOTE_TWEET : NotificationType.RETWEET
-
-  //   await databaseService.tweets.insertOne(
-  //     new Tweet({
-  //       user_id: objUser_id,
-  //       type: isQuote ? TweetType.QuoteTweet : TweetType.Retweet,
-  //       audience: parentTweet?.audience,
-  //       content: isQuote ? content || '' : '',
-  //       hashtags: isQuote ? hashtags : [],
-  //       medias: isQuote ? medias : [],
-  //       mentions: isQuote ? mentions : [],
-  //       parent_id: parent_id
-  //     })
-  //   )
-
-  //   // Tạo thông báo cho chủ bài viết gốc
-  //   if (parentTweet.user_id.toString() !== user_id) {
-  //     //kiểm tra chủ tác giả khác với tác giả retweet lại hay không
-  //     await databaseService.notification.insertOne(
-  //       new Notification({
-  //         sender_id: objUser_id,
-  //         receiver_id: parentTweet.user_id,
-  //         type: notiType,
-  //         tweet_id: objParentId
-  //       })
-  //     )
-  //   }
-  //   return { message: type === TweetType.Retweet ? 'Đã Retweet' : 'Đã trích dẫn bài viết' }
-  // }
 
   async reTweetService({
     parent_id,
@@ -839,162 +749,6 @@ class TweetsService {
       message: isQuote ? 'Đã trích dẫn bài viết' : 'Đã Retweet'
     }
   }
-
-  // async getListHistoryPost({ user_id, page, limit }: { user_id: string; page: number; limit: number }) {
-  //   const user_Id = new ObjectId(user_id)
-  //   const result = await databaseService.tweets.aggregate([
-  //     {
-  //       $match: {
-  //         user_id: user_Id
-  //       }
-  //     },
-  //     {
-  //       $lookup: {
-  //         from: 'users',
-  //         localField: 'user_id',
-  //         foreignField: '_id',
-  //         as: 'user'
-  //       }
-  //     },
-  //     {
-  //       $unwind: {
-  //         path: '$user'
-  //       }
-  //     },
-  //     {
-  //       $lookup: {
-  //         from: 'hashtags',
-  //         localField: 'hashtags',
-  //         foreignField: '_id',
-  //         as: 'hashtags'
-  //       }
-  //     },
-  //     {
-  //       $unwind: {
-  //         path: '$hashtags'
-  //       }
-  //     },
-  //     {
-  //       $lookup: {
-  //         from: 'users',
-  //         localField: 'mentions',
-  //         foreignField: '_id',
-  //         as: 'mentions'
-  //       }
-  //     },
-  //     {
-  //       $addFields: {
-  //         mentions: {
-  //           $map: {
-  //             input: '$mentions',
-  //             as: 'mention',
-  //             in: {
-  //               _id: '$$mention._id',
-  //               name: '$$mention.name',
-  //               username: '$$mention.username',
-  //               email: '$$mention.email'
-  //             }
-  //           }
-  //         }
-  //       }
-  //     },
-  //     {
-  //       $lookup: {
-  //         from: 'bookmarks',
-  //         localField: '_id',
-  //         foreignField: 'tweet_id',
-  //         as: 'bookmarks'
-  //       }
-  //     },
-  //     {
-  //       $lookup: {
-  //         from: 'likes',
-  //         localField: '_id',
-  //         foreignField: 'tweet_id',
-  //         as: 'likes'
-  //       }
-  //     },
-  //     {
-  //       $lookup: {
-  //         from: 'tweets',
-  //         localField: '_id',
-  //         foreignField: 'tweet_id',
-  //         as: 'tweet_children'
-  //       }
-  //     },
-  //     {
-  //       $addFields: {
-  //         bookmarks: {
-  //           $size: '$bookmarks'
-  //         },
-  //         likes: {
-  //           $size: '$likes'
-  //         },
-  //         tweet_children: {
-  //           $size: '$tweet_children'
-  //         },
-  //         RetweetCount: {
-  //           $size: {
-  //             $filter: {
-  //               input: '$tweet_children',
-  //               as: 'tweet',
-  //               cond: {
-  //                 $eq: ['$$tweet.type', 1]
-  //               }
-  //             }
-  //           }
-  //         },
-  //         CommentCount: {
-  //           $size: {
-  //             $filter: {
-  //               input: '$tweet_children',
-  //               as: 'tweet',
-  //               cond: {
-  //                 $eq: ['$$tweet.type', 2]
-  //               }
-  //             }
-  //           }
-  //         },
-  //         QuoteCount: {
-  //           $size: {
-  //             $filter: {
-  //               input: '$tweet_children',
-  //               as: 'tweet',
-  //               cond: {
-  //                 $eq: ['$$tweet.type', 3]
-  //               }
-  //             }
-  //           }
-  //         }
-  //       }
-  //     },
-  //     {
-  //       $project: {
-  //         user: {
-  //           cover_photo: 0,
-  //           password: 0,
-  //           created_at: 0,
-  //           updated_at: 0,
-  //           verify: 0,
-  //           forgot_password_token: 0,
-  //           twitter_circle: 0,
-  //           email_verify_token: 0
-  //         },
-  //         tweet_children: 0
-  //       }
-  //     },
-  //     {
-  //       $skip: limit * (page - 1)
-  //     },
-  //     {
-  //       $limit: limit
-  //     }
-  //   ])
-  //   return {
-  //     message: 'Success List History Post',
-  //     result
-  //   }
-  // }
 
   async getListHistoryPost({ user_id, page, limit }: { user_id: string; page: number; limit: number }) {
     const user_Id = new ObjectId(user_id)

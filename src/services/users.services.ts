@@ -243,7 +243,6 @@ class UsersServices {
 
   async logout(refresh_token: string) {
     await databaseService.refreshtokens.deleteOne({ token: refresh_token })
-    // console.log('result: ', result)
     return {
       message: 'logout is success'
     }

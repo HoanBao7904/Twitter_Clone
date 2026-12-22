@@ -15,7 +15,12 @@ import {
   retweetValidator,
   tweetIdvalidator
 } from '~/middlewares/tweets.middleware'
-import { accessTokenValidator, isUserLoggedInValidator, verifyUserValidator } from '~/middlewares/users.middlewares'
+import {
+  accessTokenValidator,
+  isUserLoggedInValidator,
+  optionalAccessTokenValidator,
+  verifyUserValidator
+} from '~/middlewares/users.middlewares'
 import { wrapRequestHandler } from '~/utils/handlers'
 
 const tweetRoutes = Router()
@@ -36,11 +41,17 @@ tweetRoutes.post(
  * Query:{limit:number, page:number}
  */
 
+// tweetRoutes.get(
+//   '/newsfeed',
+//   isUserLoggedInValidator(accessTokenValidator),
+//   panigationValidator,
+//   verifyUserValidator,
+//   wrapRequestHandler(getNewsfeedController)
+// )
 tweetRoutes.get(
   '/newsfeed',
-  isUserLoggedInValidator(accessTokenValidator),
+  optionalAccessTokenValidator,
   panigationValidator,
-  verifyUserValidator,
   wrapRequestHandler(getNewsfeedController)
 )
 

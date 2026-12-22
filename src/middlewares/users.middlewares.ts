@@ -722,3 +722,15 @@ export const getConversationValidator = validate(
     ['params']
   )
 )
+
+// middleware: nếu có Authorization header thì verify, không có thì bỏ qua
+export const optionalAccessTokenValidator = async (req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization
+  if (!authHeader) return next() // khách vãng lai
+
+  // có token -> chạy validate như bình thường
+  return accessTokenValidator(req, res, (err) => {
+    if (err) return next(err)
+    return verifyUserValidator(req, res, next)
+  })
+}
