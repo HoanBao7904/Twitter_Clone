@@ -113,6 +113,14 @@ export const reTweetController = async (req: Request<any, any, bodyRetweet, any>
   })
 }
 
+export const unReTweetController = async (req: Request<any, any, any, any>, res: Response) => {
+  const { user_id } = req.decoded_authorization as Tokenpayload
+  const { parent_id } = req.body
+
+  const { message } = await tweetsServices.unRetweetService({ parent_id, user_id })
+  return res.json({ message })
+}
+
 // export const HistoryPostController = (req: Request, res: Response) => {
 //   const { user_id } = req.decoded_authorization as Tokenpayload
 //   const limit = Number(req.query.limit) || 10

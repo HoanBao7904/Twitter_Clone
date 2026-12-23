@@ -5,7 +5,8 @@ import {
   getTweetChirldrenController,
   getTweetController,
   HistoryPostController,
-  reTweetController
+  reTweetController,
+  unReTweetController
 } from '~/controllers/tweets.controller'
 import {
   audienceValidator,
@@ -32,6 +33,8 @@ tweetRoutes.post(
   retweetValidator,
   wrapRequestHandler(reTweetController)
 )
+
+tweetRoutes.delete('/retweet', accessTokenValidator, verifyUserValidator, wrapRequestHandler(unReTweetController))
 
 /**
  * Description: get new feeds
