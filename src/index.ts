@@ -92,7 +92,7 @@ const app = express()
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // Thời gian theo dõi (mili-giây): 15 phút * 60 giây * 1000ms
-  limit: 100, // Số lượng request tối đa được phép trong khoảng windowMs (100 request/15 phút)
+  limit: 500, // Số lượng request tối đa được phép trong khoảng windowMs (100 request/15 phút)
   standardHeaders: 'draft-8', // Bật các Response Header chuẩn IETF mới nhất (RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset)
   legacyHeaders: false, // Tắt các Response Header kiểu cũ (X-RateLimit-Limit, X-RateLimit-Remaining...)
   ipv6Subnet: 56 // Gom nhóm các IP thuộc cùng dải IPv6 (/56) vào chung 1 bộ đếm để chống đổi IP lách luật
